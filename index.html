@@ -8684,13 +8684,13 @@ function regLvDots(lv) {
   for (var i = 0; i < REG_LV_MAX; i++) s += '<i class="' + (i < lv ? 'on' : '') + '"></i>';
   return s + '</div>';
 }
-function regPrefHTML(rg, seen) {
+function regPrefHTML(rg) {
   var b = FACILITIES[regBoothOf(rg)];
   var d = rg.favDecor ? FACILITIES[rg.favDecor] : null;
-  var cn = seen ? regFavComboName(rg) : '';
+  var cn = regFavComboName(rg);
   var h = '<div class="rpref">' +
     '<span class="rp booth">🎯 최애 부스 <b>' + b.emoji + ' ' + b.name + '</b></span>' +
-    (d ? '<span class="rp deco">💝 최애 소품 <b>' + (seen ? d.emoji + ' ' + d.name : '???') + '</b></span>' : '') +
+    (d ? '<span class="rp deco">💝 최애 소품 <b>' + d.emoji + ' ' + d.name + '</b></span>' : '') +
     '</div>';
   if (cn) h += '<div class="rcombo">💞 궁합 콤보 <b>' + cn + '</b></div>';
   return h;
@@ -8722,7 +8722,7 @@ function renderRegulars() {
       (rg.vip ? ' <span class="rtag" style="background:#ffe08a;color:#6b4a00;">VIP</span>' : '') + '</div>' +
       (locked ? '<div class="rnote">아직 못 만났어요 · ' + FACILITIES[regBoothOf(rg)].emoji + ' ' + FACILITIES[regBoothOf(rg)].name + '에서 기다려요</div>'
         : '<div class="rnote">' + rg.note + '</div>') +
-      regPrefHTML(rg, seen) +
+      regPrefHTML(rg) +
       (seen ? regLvDots(lv) +
         '<div class="rbar"><i style="width:' + Math.round(sp.pct * 100) + '%"></i></div>' +
         '<div class="regnext">친밀도 ' + sp.p +

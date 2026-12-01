@@ -311,6 +311,14 @@ svg{display:block;}
 .tab.on{background:var(--peri);color:#fff;}
 
 /* build cards */
+.inflow{
+  display:block;margin:0 0 8px;padding:5px 8px;
+  background:#f2f9ff;border:2px solid var(--ink);border-radius:9px;
+  font-size:10px;font-weight:700;color:var(--ink2);letter-spacing:-.3px;
+  box-shadow:0 2px 0 rgba(61,46,62,.55);
+}
+.inflow b{color:#2c6ea8;font-size:11.5px;}
+.inflow span{display:block;color:#8a7386;font-size:9px;font-weight:600;margin-top:1px;}
 .grouph{
   display:inline-block;font-size:9.5px;font-weight:700;color:var(--ink2);
   margin:9px 0 5px;letter-spacing:.4px;
@@ -493,6 +501,12 @@ svg{display:block;}
 
 /* intro tips */
 .tips{margin:6px 0 10px;display:flex;flex-direction:column;gap:6px;}
+.tipsec{
+  display:block;margin:11px 0 5px;font-size:10px;font-weight:700;color:var(--ink2);
+  letter-spacing:.3px;padding-bottom:3px;border-bottom:2px dashed #ecdcf3;
+}
+.tipsec:first-of-type{margin-top:4px;}
+.mrow span.lack{color:#c94357;}
 .tip{
   display:flex;gap:7px;font-size:11px;font-weight:600;color:var(--ink);line-height:1.45;
   letter-spacing:-.3px;background:#fffdf8;border:2px solid var(--ink);border-radius:9px;padding:6px 8px;
@@ -1155,7 +1169,8 @@ svg{display:block;}
 /* =====================================================================
    ⚡ 피버 타임 · 📖 단골 도감 · 🧪 연구소
    ===================================================================== */
-.feverbar{display:flex;align-items:center;gap:4px;margin-top:5px;padding:0 1px;}
+.feverbar{display:none;align-items:center;gap:4px;margin-top:5px;padding:0 1px;}
+.feverbar.on{display:flex;}
 .feverbar .fic{flex:0 0 auto;font-size:9px;line-height:1;opacity:.45;filter:grayscale(1);}
 .feverbar .ftrack{
   flex:1 1 auto;height:6px;border-radius:99px;background:#ece0f0;overflow:hidden;
@@ -1768,6 +1783,9 @@ var WALL_H = 46;               // 뒤쪽 벽 높이
 var DOOR_C = 8, DOOR_R = 4;    // 입구 타일 (앞-오른쪽 유리벽)
 var DAY_LEN = 16;              // 하루 = 16초 (1배속)
 var SAVE_KEY = 'yulim-photo-studio-v2';
+var START_MONEY = 350000;      // 맨땅 시작 자금 — 첫 부스 + 소품 하나둘
+var FIRST_BOOTH_COST = 120000; // 첫 촬영 부스(증명사진) 공사비 — 구제 기준
+var COMBO_PRICE_CAP = 0.6;     // 콤보 단가 보너스 합산 상한 (초반 과성장 방지)
 
 /* ---------- 스튜디오 이름 · 메인 작가(사장) 기본값 ---------- */
 var DEFAULT_STUDIO = '유림 포토 스튜디오';
@@ -1827,32 +1845,32 @@ function isoY(c, r) { return OY + (c + r) * HH; }
 var FACILITIES = {
   id: {
     name: '증명사진 부스', emoji: '🪪', cat: 'photo',
-    cost: 120000, price: 14000, appeal: 6, time: 3.4, unlock: 0,
+    cost: 120000, price: 7500, appeal: 6, time: 3.4, unlock: 0,
     desc: '파란 배경에서 반듯하게, 기본 중의 기본'
   },
   self: {
     name: '셀프 포토부스', emoji: '🎀', cat: 'photo',
-    cost: 280000, price: 22000, appeal: 10, time: 4.0, unlock: 1,
+    cost: 280000, price: 12000, appeal: 10, time: 4.0, unlock: 1,
     desc: '커튼 치고 셀프로 찍는 인생네컷'
   },
   profile: {
     name: '프로필 스튜디오', emoji: '🎬', cat: 'photo',
-    cost: 560000, price: 38000, appeal: 16, time: 4.8, unlock: 2,
+    cost: 560000, price: 23000, appeal: 16, time: 4.8, unlock: 2,
     desc: '배우·작가·취준생의 프로필 사진'
   },
   couple: {
     name: '커플·우정 존', emoji: '💕', cat: 'photo',
-    cost: 820000, price: 46000, appeal: 20, time: 5.2, unlock: 3,
+    cost: 820000, price: 29000, appeal: 20, time: 5.2, unlock: 3,
     desc: '하트 배경에서 둘이서 찍는 기념샷'
   },
   pet: {
     name: '반려동물 스튜디오', emoji: '🐶', cat: 'photo',
-    cost: 420000, price: 48000, appeal: 22, time: 5.2, unlock: 0,
+    cost: 420000, price: 30000, appeal: 22, time: 5.2, unlock: 0,
     desc: '간식으로 달래가며 찍는 댕댕이·냥이 화보'
   },
   holo: {
     name: '대형 호리존', emoji: '🎥', cat: 'photo',
-    cost: 1900000, price: 96000, appeal: 38, time: 6.4, unlock: 5,
+    cost: 1900000, price: 70000, appeal: 38, time: 6.4, unlock: 5,
     desc: '하얀 원형 벽에서 찍는 하이엔드 화보'
   },
   makeup: {
@@ -2201,11 +2219,13 @@ function petPostFor(kind) {
   return pool.length ? pool[Math.floor(Math.random() * pool.length)] : PET_POSTS[PET_POSTS.length - 1];
 }
 
-/* ---------- 오늘의 목표 ---------- */
+/* ---------- 오늘의 목표 ----------
+   목표 수치는 고정값이 아니라 그날 매장이 실제로 처리할 수 있는 양에서 뽑아요.
+   (goalAmt → dayThroughput) 그래서 매장이 커질수록 목표도 같이 커져요. */
 var GOAL_POOL = [
   { k: 'serve', em: '📸', label: '사진 촬영 손님', unit: '명', reward: 'heart', amt: 3 },
   { k: 'earn', em: '💰', label: '매출 달성', unit: '원', reward: 'money', amt: 60000 },
-  { k: 'build', em: '🏗️', label: '시설 짓기', unit: '개', reward: 'heart', amt: 2 },
+  { k: 'build', em: '🏗️', label: '시설 짓기', unit: '개', reward: 'heart', amt: 1 },
   { k: 'combo', em: '✨', label: '콤보 발견', unit: '개', reward: 'money', amt: 60000 },
   { k: 'follow', em: '💗', label: '팔로워 늘리기', unit: '명', reward: 'money', amt: 80000 }
 ];
@@ -2225,6 +2245,7 @@ var CONTESTS = [
     id: 'spring', em: '🌸', name: '봄 라이트 화보 대회',
     theme: '파스텔 봄빛으로 물든 프로필 화보',
     zone: 'profile', alt: ['self'], staffPref: 'artist', itemTag: 'spring',
+    fee: 30000,
     styles: [
       { label: '봄 라이트 메이크업', fit: 40, em: '🌷' },
       { label: '가을 딥 브라운', fit: 12, em: '🍂' },
@@ -2239,6 +2260,7 @@ var CONTESTS = [
     id: 'dog', em: '🐾', name: '댕댕이 모델 콘테스트',
     theme: '간식 들고 달래가며 찍는 반려동물 화보',
     zone: 'pet', alt: ['self'], staffPref: 'intern', itemTag: 'pet',
+    fee: 50000,
     styles: [
       { label: '산책복 + 리본', fit: 40, em: '🎀' },
       { label: '정장 입은 댕댕이', fit: 18, em: '🤵' },
@@ -2253,6 +2275,7 @@ var CONTESTS = [
     id: 'wedding', em: '💍', name: '로맨틱 웨딩 스냅전',
     theme: '두 사람의 가장 빛나는 하루를 담아',
     zone: 'couple', alt: ['profile', 'holo'], staffPref: 'veteran', itemTag: 'wedding',
+    fee: 90000,
     styles: [
       { label: '아이보리 웨딩드레스', fit: 40, em: '👰' },
       { label: '빈티지 청바지 커플룩', fit: 20, em: '👖' },
@@ -2267,6 +2290,7 @@ var CONTESTS = [
     id: 'film', em: '🎞️', name: '힙스터 필름 감성전',
     theme: '필름 입자처럼 거칠고 따뜻한 무드',
     zone: 'self', alt: ['couple'], staffPref: 'retoucher', itemTag: 'film',
+    fee: 140000,
     styles: [
       { label: '빈티지 필름 카메라', fit: 40, em: '📷' },
       { label: '크롭탑 + 와이드 팬츠', fit: 22, em: '👕' },
@@ -2281,6 +2305,7 @@ var CONTESTS = [
     id: 'grand', em: '✨', name: '셀프 인생샷 그랑프리',
     theme: '올해의 인생샷을 뽑는 왕중왕전',
     zone: 'self', alt: ['holo', 'couple', 'profile'], staffPref: 'intern', itemTag: 'night',
+    fee: 220000,
     styles: [
       { label: '네온 스트릿 무드', fit: 40, em: '🪩' },
       { label: '하얀 셔츠 미니멀', fit: 24, em: '🤍' },
@@ -2516,93 +2541,95 @@ function staffTrainCount() {
   return Math.max(S.staffUps || 0, fromLv > 0 ? fromLv : 0);
 }
 
+/* 맨땅에서 시작하므로 ★1도 바로 끝나지 않게 — 실제로 짓고 찍고 채워야 열려요.
+   ★가 올라갈수록 요구량이 크게 뛰어서 한 단계에 하루이틀은 걸려요. */
 var MISSIONS = [
   {
-    star: 1, name: '첫걸음', reward: { money: 50000, hearts: 5, followers: 0 },
+    star: 1, name: '첫걸음', reward: { money: 80000, hearts: 6, followers: 0 },
     missions: [
-      { id: 'm1_1', em: '🏗️', label: '시설 2개 짓기', unit: '개', need: 2, get: builtCount },
-      { id: 'm1_2', em: '📸', label: '사진 5장 촬영', unit: '장', need: 5, get: function () { return S.served; } },
-      { id: 'm1_3', em: '✨', label: '콤보 1개 발견', unit: '개', need: 1, get: function () { return S.combos.length; } },
+      { id: 'm1_1', em: '🏗️', label: '시설 3개 짓기', unit: '개', need: 3, get: builtCount },
+      { id: 'm1_2', em: '📸', label: '사진 12장 촬영', unit: '장', need: 12, get: function () { return S.served; } },
+      { id: 'm1_3', em: '✨', label: '콤보 2개 발견', unit: '개', need: 2, get: function () { return S.combos.length; } },
       { id: 'm1_4', em: '👥', label: '직원 2명 보유', unit: '명', need: 2, get: function () { return S.staff.length; } },
-      { id: 'm1_5', em: '💰', label: '누적 매출', unit: '원', need: 100000, money: true, get: function () { return S.earned; } }
+      { id: 'm1_5', em: '💰', label: '누적 매출', unit: '원', need: 180000, money: true, get: function () { return S.earned; } }
     ]
   },
   {
-    star: 2, name: '동네 소문', reward: { money: 120000, hearts: 8, followers: 20 },
+    star: 2, name: '동네 소문', reward: { money: 180000, hearts: 10, followers: 30 },
     missions: [
       { id: 'm2_1', em: '🏗️', label: '시설 5개 짓기', unit: '개', need: 5, get: builtCount },
-      { id: 'm2_2', em: '📸', label: '사진 15장 촬영', unit: '장', need: 15, get: function () { return S.served; } },
-      { id: 'm2_3', em: '✨', label: '콤보 3개 발견', unit: '개', need: 3, get: function () { return S.combos.length; } },
+      { id: 'm2_2', em: '📸', label: '사진 35장 촬영', unit: '장', need: 35, get: function () { return S.served; } },
+      { id: 'm2_3', em: '✨', label: '콤보 4개 발견', unit: '개', need: 4, get: function () { return S.combos.length; } },
       { id: 'm2_4', em: '📷', label: '카메라 장비 업그레이드', unit: '회', need: 1, get: function () { return S.gear; } },
-      { id: 'm2_5', em: '💗', label: '팔로워 120명', unit: '명', need: 120, get: function () { return S.followers; } }
+      { id: 'm2_5', em: '💗', label: '팔로워 220명', unit: '명', need: 220, get: function () { return S.followers; } }
     ]
   },
   {
-    star: 3, name: '동네 인기 사진관', reward: { money: 250000, hearts: 12, followers: 40 },
+    star: 3, name: '동네 인기 사진관', reward: { money: 320000, hearts: 14, followers: 60 },
     missions: [
       { id: 'm3_1', em: '🏗️', label: '시설 8개 짓기', unit: '개', need: 8, get: builtCount },
-      { id: 'm3_2', em: '📸', label: '사진 35장 촬영', unit: '장', need: 35, get: function () { return S.served; } },
-      { id: 'm3_3', em: '✨', label: '콤보 6개 발견', unit: '개', need: 6, get: function () { return S.combos.length; } },
+      { id: 'm3_2', em: '📸', label: '사진 80장 촬영', unit: '장', need: 80, get: function () { return S.served; } },
+      { id: 'm3_3', em: '✨', label: '콤보 7개 발견', unit: '개', need: 7, get: function () { return S.combos.length; } },
       { id: 'm3_4', em: '👥', label: '직원 3명 보유', unit: '명', need: 3, get: function () { return S.staff.length; } },
-      { id: 'm3_5', em: '💰', label: '누적 매출', unit: '원', need: 1000000, money: true, get: function () { return S.earned; } }
+      { id: 'm3_5', em: '💰', label: '누적 매출', unit: '원', need: 2000000, money: true, get: function () { return S.earned; } }
     ]
   },
   {
-    star: 4, name: '넓은 매장', reward: { money: 400000, hearts: 16, followers: 60 },
+    star: 4, name: '넓은 매장', reward: { money: 450000, hearts: 18, followers: 80 },
     missions: [
       { id: 'm4_1', em: '🏗️', label: '매장 8×8 확장', unit: '', need: 1, get: function () { return S.size; } },
-      { id: 'm4_2', em: '📸', label: '사진 60장 촬영', unit: '장', need: 60, get: function () { return S.served; } },
-      { id: 'm4_3', em: '✨', label: '콤보 10개 발견', unit: '개', need: 10, get: function () { return S.combos.length; } },
+      { id: 'm4_2', em: '📸', label: '사진 130장 촬영', unit: '장', need: 130, get: function () { return S.served; } },
+      { id: 'm4_3', em: '✨', label: '콤보 11개 발견', unit: '개', need: 11, get: function () { return S.combos.length; } },
       { id: 'm4_4', em: '🏅', label: '작가 훈련 3회', unit: '회', need: 3, get: staffTrainCount },
       { id: 'm4_5', em: '📖', label: '단골 3명 만나기', unit: '명', need: 3, get: function () { return regMetCount(); } }
     ]
   },
   {
-    star: 5, name: '콘셉트 장인', reward: { money: 700000, hearts: 22, followers: 100 },
+    star: 5, name: '콘셉트 장인', reward: { money: 750000, hearts: 24, followers: 120 },
     missions: [
       { id: 'm5_1', em: '🧪', label: '콘셉트 연구 2개', unit: '개', need: 2, get: function () { return S.research.length; } },
-      { id: 'm5_2', em: '📸', label: '사진 100장 촬영', unit: '장', need: 100, get: function () { return S.served; } },
-      { id: 'm5_3', em: '✨', label: '콤보 15개 발견', unit: '개', need: 15, get: function () { return S.combos.length; } },
+      { id: 'm5_2', em: '📸', label: '사진 200장 촬영', unit: '장', need: 200, get: function () { return S.served; } },
+      { id: 'm5_3', em: '✨', label: '콤보 16개 발견', unit: '개', need: 16, get: function () { return S.combos.length; } },
       { id: 'm5_4', em: '🏆', label: '대회 입상(3위 안)', unit: '회', need: 1, get: contestPodiums },
-      { id: 'm5_5', em: '💗', label: '팔로워 500명', unit: '명', need: 500, get: function () { return S.followers; } }
+      { id: 'm5_5', em: '💗', label: '팔로워 800명', unit: '명', need: 800, get: function () { return S.followers; } }
     ]
   },
   {
-    star: 6, name: '대회 도전자', reward: { money: 1200000, hearts: 30, followers: 150 },
+    star: 6, name: '대회 도전자', reward: { money: 1300000, hearts: 32, followers: 180 },
     missions: [
       { id: 'm6_1', em: '🏆', label: '대회 우승 1회', unit: '회', need: 1, get: function () { return (S.prizes || []).length; } },
-      { id: 'm6_2', em: '📸', label: '사진 150장 촬영', unit: '장', need: 150, get: function () { return S.served; } },
-      { id: 'm6_3', em: '✨', label: '콤보 20개 발견', unit: '개', need: 20, get: function () { return S.combos.length; } },
+      { id: 'm6_2', em: '📸', label: '사진 280장 촬영', unit: '장', need: 280, get: function () { return S.served; } },
+      { id: 'm6_3', em: '✨', label: '콤보 21개 발견', unit: '개', need: 21, get: function () { return S.combos.length; } },
       { id: 'm6_4', em: '🚗', label: '출사 2회', unit: '회', need: 2, get: function () { return S.trips || 0; } },
       { id: 'm6_5', em: '🎒', label: '출사 소품 3개', unit: '개', need: 3, get: function () { return S.items.length; } }
     ]
   },
   {
-    star: 7, name: '하이엔드 스튜디오', reward: { money: 2000000, hearts: 40, followers: 250 },
+    star: 7, name: '하이엔드 스튜디오', reward: { money: 2200000, hearts: 42, followers: 280 },
     missions: [
       { id: 'm7_1', em: '🏗️', label: '매장 10×10 확장', unit: '', need: 2, get: function () { return S.size; } },
-      { id: 'm7_2', em: '📸', label: '사진 220장 촬영', unit: '장', need: 220, get: function () { return S.served; } },
-      { id: 'm7_3', em: '✨', label: '콤보 28개 발견', unit: '개', need: 28, get: function () { return S.combos.length; } },
+      { id: 'm7_2', em: '📸', label: '사진 400장 촬영', unit: '장', need: 400, get: function () { return S.served; } },
+      { id: 'm7_3', em: '✨', label: '콤보 29개 발견', unit: '개', need: 29, get: function () { return S.combos.length; } },
       { id: 'm7_4', em: '🏅', label: 'A급 작가 1명', unit: '급', need: 6, get: maxStaffLv },
       { id: 'm7_5', em: '🧪', label: '콘셉트 연구 5개', unit: '개', need: 5, get: function () { return S.research.length; } }
     ]
   },
   {
-    star: 8, name: '전설의 작가', reward: { money: 3500000, hearts: 55, followers: 400 },
+    star: 8, name: '전설의 작가', reward: { money: 3800000, hearts: 58, followers: 420 },
     missions: [
       { id: 'm8_1', em: '👑', label: 'S급 작가 1명', unit: '급', need: 7, get: maxStaffLv },
-      { id: 'm8_2', em: '📸', label: '사진 300장 촬영', unit: '장', need: 300, get: function () { return S.served; } },
-      { id: 'm8_3', em: '✨', label: '콤보 36개 발견', unit: '개', need: 36, get: function () { return S.combos.length; } },
+      { id: 'm8_2', em: '📸', label: '사진 550장 촬영', unit: '장', need: 550, get: function () { return S.served; } },
+      { id: 'm8_3', em: '✨', label: '콤보 37개 발견', unit: '개', need: 37, get: function () { return S.combos.length; } },
       { id: 'm8_4', em: '🏆', label: '대회 우승 3회', unit: '회', need: 3, get: function () { return (S.prizes || []).length; } },
-      { id: 'm8_5', em: '💰', label: '누적 매출', unit: '원', need: 50000000, money: true, get: function () { return S.earned; } }
+      { id: 'm8_5', em: '💰', label: '누적 매출', unit: '원', need: 30000000, money: true, get: function () { return S.earned; } }
     ]
   },
   {
-    star: 9, name: '스튜디오 마스터', reward: { money: 6000000, hearts: 80, followers: 600 },
+    star: 9, name: '스튜디오 마스터', reward: { money: 6500000, hearts: 85, followers: 650 },
     missions: [
       { id: 'm9_1', em: '🏗️', label: '매장 11×11 확장', unit: '', need: 3, get: function () { return S.size; } },
-      { id: 'm9_2', em: '📸', label: '사진 420장 촬영', unit: '장', need: 420, get: function () { return S.served; } },
-      { id: 'm9_3', em: '✨', label: '콤보 44개 발견', unit: '개', need: 44, get: function () { return S.combos.length; } },
+      { id: 'm9_2', em: '📸', label: '사진 750장 촬영', unit: '장', need: 750, get: function () { return S.served; } },
+      { id: 'm9_3', em: '✨', label: '콤보 45개 발견', unit: '개', need: 45, get: function () { return S.combos.length; } },
       { id: 'm9_4', em: '🧪', label: '콘셉트 연구 7개', unit: '개', need: 7, get: function () { return S.research.length; } },
       { id: 'm9_5', em: '💖', label: '최고 단골(Lv.5) 2명', unit: '명', need: 2, get: regLv5Count }
     ]
@@ -2614,7 +2641,7 @@ var MISSIONS = [
       { id: 'm10_2', em: '✨', label: '콤보 50개 전부 발견', unit: '개', need: 50, get: function () { return S.combos.length; } },
       { id: 'm10_3', em: '🧪', label: '연구 9개 전부 완료', unit: '개', need: 9, get: function () { return S.research.length; } },
       { id: 'm10_4', em: '⭐', label: 'RANK S 달성', unit: '', need: 6, get: function () { return S.rankIdx; } },
-      { id: 'm10_5', em: '💰', label: '누적 매출', unit: '원', need: 100000000, money: true, get: function () { return S.earned; } }
+      { id: 'm10_5', em: '💰', label: '누적 매출', unit: '원', need: 80000000, money: true, get: function () { return S.earned; } }
     ]
   }
 ];
@@ -4659,7 +4686,7 @@ var ST = {
 function newGame() {
   setGeometry(STUDIO_STAGES[0].n);
   S = {
-    money: 350000,
+    money: START_MONEY,
     hearts: 0,
     day: 1, month: 1, year: 2026,
     dayT: 0,
@@ -4667,7 +4694,7 @@ function newGame() {
     size: 0,
     studio: { name: DEFAULT_STUDIO },
     owner: cloneOwner(DEFAULT_OWNER),
-    cells: new Array(COLS * ROWS).fill(null),
+    cells: new Array(COLS * ROWS).fill(null),   // 맨땅 — 시설 없이 빈 바닥에서 시작
     staff: [{ type: 'intern', lv: 1, owner: true }],
     combos: [],
     served: 0, lost: 0, earned: 0,
@@ -4694,17 +4721,13 @@ function newGame() {
     staffUps: 0,
     star: 1,
     mdone: {},
-    seenIntro: false
+    tips: {},
+    rescue: { day: 0, month: 0 },
+    seenIntro: true
   };
-  // 스타터 세팅 (6×6 입구 근처)
-  S.cells[idx(2, 2)] = { t: 'id', lv: 1, busy: false, rot: 0 };
-  S.cells[idx(1, 3)] = { t: 'sofa', lv: 1, busy: false, rot: 0 };
-  S.cells[idx(0, 0)] = { t: 'plant', lv: 1, busy: false, rot: 0 };
-  S.cells[idx(2, 0)] = { t: 'light', lv: 1, busy: false, rot: 0 };
-  S.cells[idx(3, 4)] = { t: 'plant', lv: 1, busy: false, rot: 0 };
   grid = S.cells;
-  makeGoals();
   recompute(true);
+  makeGoals();
 }
 
 /* ---------- 매장 확장 ---------- */
@@ -4777,13 +4800,16 @@ function computeStats() {
   if (supports.mirror) patience += 1.5 * supports.mirror;
   if (supports.sofa) patience += 2.0 * supports.sofa;
 
+  var comboPrice = 0;
   for (var k = 0; k < S.combos.length; k++) {
     var cb = COMBOS[S.combos[k]];
     if (!cb) continue;
     appeal += cb.appeal;
-    priceMult += cb.price;
+    comboPrice += cb.price;
     heartBonus += cb.heart || 0;      // 일부 콤보는 ♥ 드롭 보너스까지
   }
+  /* 콤보 단가 보너스는 합쳐서 최대 +60% — 초반 콤보 몇 개로 매출이 뒤집히지 않게 */
+  priceMult += Math.min(COMBO_PRICE_CAP, comboPrice);
   var staffLvSum = 0;
   for (var j = 0; j < S.staff.length; j++) {
     var st = S.staff[j], sd = STAFF_TYPES[st.type];
@@ -4889,6 +4915,7 @@ function placeFacility(t, c, r, rot) {
   if (!d) return false;
   if (!canPlace(c, r)) { toast('여기에는 지을 수 없어요'); return false; }
   if (S.money < d.cost) { toast('자금이 부족해요 · ' + won(d.cost - S.money) + '원 더 필요'); sfx('nope'); return false; }
+  var zonesBefore = ST.zones || 0;
   S.money -= d.cost;
   S.cells[idx(c, r)] = { t: t, lv: 1, busy: false, rot: normRot(rot === undefined ? 0 : rot) };
   S.built = (S.built || 0) + 1;
@@ -4899,6 +4926,15 @@ function placeFacility(t, c, r, rot) {
   bumpGoal('build', 1);
   checkCombos();
   recompute();
+  /* 첫 촬영 존이 생기면 손님이 곧 찾아오도록 살짝 앞당기고, 한 줄로 알려 줘요 */
+  if (d.cat === 'photo') {
+    if (zonesBefore === 0) {
+      spawnT = 1.2;
+      setTimeout(function () { tipOnce('first_zone', '📸 첫 부스 완성! 손님이 곧 찾아와요'); }, 1000);
+    } else if (zonesBefore === 1) {
+      setTimeout(function () { tipOnce('second_zone', '🏗️ 부스를 늘리면 손님이 그만큼 더 많이 와요'); }, 1000);
+    }
+  }
   save();
   return true;
 }
@@ -5086,8 +5122,9 @@ function checkCombos() {
     logMsg('✨ COMBO! ' + COMBOS[found[0]].name);
     showComboBanners(found);
     bumpGoal('combo', found.length);
-    addFever(18);
-    pickleSay('콤보 발견! ' + COMBOS[found[0]].em + ' ' + COMBOS[found[0]].name + ' — 단가가 올랐어요!', 'happy');
+    if (!tipOnce('first_combo', '✨ 첫 콤보 발동! 콤보가 늘수록 손님이 더 많이 와요')) {
+      pickleSay('콤보 발견! ' + COMBOS[found[0]].em + ' ' + COMBOS[found[0]].name + ' — 단가가 올랐어요!', 'happy');
+    }
     recompute();
     save();
   }
@@ -5100,9 +5137,47 @@ function facilityCount() {
   for (var i = 0; i < S.cells.length; i++) if (S.cells[i]) n++;
   return n;
 }
+function photoZoneCount() {
+  var n = 0;
+  for (var i = 0; i < S.cells.length; i++) {
+    var c = S.cells[i];
+    if (!c) continue;
+    var d = FACILITIES[c.t];
+    if (d && d.cat === 'photo') n++;
+  }
+  return n;
+}
+/* 🆘 맨땅 구제 — 촬영 존이 하나도 없는데 첫 부스 지을 돈도 없으면
+   피클이 긴급 지원금을 쥐여 줘요 (하루 한 번). 막혀서 멈추는 일이 없게. */
+function rescueCheck() {
+  if (!S) return false;
+  if (photoZoneCount() > 0) return false;
+  if (!S.rescue) S.rescue = { day: 0, month: 0 };
+  if (S.rescue.day === S.day && S.rescue.month === S.month) return false;
+  var cheapest = 0;
+  for (var i = 0; i < FAC_ORDER.length; i++) {
+    var d = FACILITIES[FAC_ORDER[i]];
+    if (!d || d.cat !== 'photo' || d.unlock > S.rankIdx) continue;
+    if (!cheapest || d.cost < cheapest) cheapest = d.cost;
+  }
+  if (!cheapest) cheapest = FIRST_BOOTH_COST;
+  if (S.money >= cheapest) return false;
+  var amt = Math.ceil((cheapest - S.money + 30000) / 10000) * 10000;
+  S.money += amt;
+  S.rescue.day = S.day;
+  S.rescue.month = S.month;
+  toast('🆘 긴급 지원금 +₩' + won(amt) + ' · 첫 부스를 놓아 봐요');
+  logMsg('🆘 피클의 긴급 지원금 +₩' + won(amt));
+  if (typeof pickleSay === 'function') {
+    pickleSay('촬영 부스가 하나도 없어요! 긴급 지원금 ₩' + won(amt) + ' 챙겨 드렸으니 짓기에서 부스부터 놓아요 📸', 'happy');
+  }
+  updateHUD();
+  save();
+  return true;
+}
 function monthlyRent() {
-  return 400000 + (S.month - 1) * 25000 + facilityCount() * 30000 +
-    (COLS - 6) * 40000;
+  return 520000 + (S.month - 1) * 25000 + facilityCount() * 42000 +
+    (COLS - 6) * 50000;
 }
 function staffCap() { return 2 + S.rankIdx; }
 function salaryTotal() {
@@ -5219,18 +5294,48 @@ function postSNS(e, force) {
   return post;
 }
 
-/* ---------- 오늘의 목표 ---------- */
+/* ---------- 오늘의 목표 ----------
+   하루(16초) 동안 매장이 실제로 처리할 수 있는 양의 70~85%를 목표로 잡아요.
+   그래서 목표를 깨려면 부스를 늘리고 손님을 계속 찍어야 하고,
+   매장이 커지면 목표도 같이 커져서 금방 시시해지지 않아요. */
+function photoZoneStats() {
+  var n = 0, cycle = 0, priceSum = 0;
+  for (var i = 0; i < S.cells.length; i++) {
+    var c = S.cells[i];
+    if (!c) continue;
+    var d = FACILITIES[c.t];
+    if (!d || d.cat !== 'photo') continue;
+    n++;
+    cycle += Math.max(1.2, d.time / Math.max(0.5, ST.speedMult)) + 2.6;  // 촬영 + 손님 걸음
+    priceSum += d.price * (1 + 0.25 * (c.lv - 1));
+  }
+  return { zones: n, cycle: cycle, priceSum: priceSum };
+}
+function dayThroughput() {
+  var ps = photoZoneStats();
+  if (!ps.zones) return { visits: 0, money: 0 };
+  var zoneCap = ps.zones * DAY_LEN / (ps.cycle / ps.zones);   // 부스가 하루에 처리하는 손님
+  var arrCap = DAY_LEN / spawnInterval();                     // 하루에 찾아오는 손님
+  var visits = Math.min(zoneCap, arrCap) * 0.85;
+  var avgPrice = (ps.priceSum / ps.zones) * ST.priceMult;
+  return { visits: visits, money: visits * avgPrice };
+}
 function goalAmt(g) {
-  var mul = 1 + S.rankIdx * 0.25;
-  if (g.k === 'earn') return Math.round(30000 * mul / 1000) * 1000;
-  if (g.k === 'follow') return Math.round(20 * mul);
-  if (g.k === 'build') return 2;
+  var tp = dayThroughput();
+  var mul = 1 + S.rankIdx * 0.05;
+  if (g.k === 'earn') return Math.max(20000, Math.round(tp.money * 0.8 * mul / 10000) * 10000);
+  if (g.k === 'serve') return Math.max(2, Math.round(tp.visits * 0.85 * mul));
+  if (g.k === 'follow') return Math.max(40, Math.round(tp.visits * 9 * mul));
+  if (g.k === 'build') return S.rankIdx >= 4 ? 3 : 2;
   if (g.k === 'combo') return 1;
-  if (g.k === 'shoot') return 2;
   return Math.max(2, Math.round(g.amt * mul));
 }
 function makeGoals() {
-  var pool = GOAL_POOL.slice();
+  var pool = [];
+  for (var q = 0; q < GOAL_POOL.length; q++) {
+    if (GOAL_POOL[q].k === 'combo' && (S.combos || []).length >= COMBOS.length) continue;
+    pool.push(GOAL_POOL[q]);
+  }
   var picks = [];
   while (picks.length < 2 && pool.length) {
     var i = Math.floor(Math.random() * pool.length);
@@ -5256,12 +5361,14 @@ function bumpGoal(k, n) {
     changed = true;
     if (g.cur >= g.need) {
       g.done = true;
-      var amt = g.reward === 'heart' ? 5 : Math.round(50000 + S.rankIdx * 25000);
+      var amt = g.reward === 'heart' ? (4 + S.rankIdx) : Math.round(35000 + S.rankIdx * 20000);
       if (g.reward === 'heart') { S.hearts += amt; toast('⭐ 목표 달성! ♥+' + amt); }
       else { S.money += amt; toast('⭐ 목표 달성! +' + won(amt) + '원'); }
       sfx('goal');
       logMsg('⭐ 오늘의 목표 달성 · ' + g.label);
-      pickleSay('목표 달성! ' + g.em + ' ' + g.label + ' — ' + (g.reward === 'heart' ? '♥' + amt : won(amt) + '원') + ' 받았어요!', 'happy');
+      if (!tipOnce('first_goal', '⭐ 오늘의 목표 달성! 매일 새 목표가 열려요')) {
+        pickleSay('목표 달성! ' + g.em + ' ' + g.label + ' — ' + (g.reward === 'heart' ? '♥' + amt : won(amt) + '원') + ' 받았어요!', 'happy');
+      }
     }
   }
   if (changed) { updateGoalsUI(); updateHUD(); }
@@ -5288,6 +5395,8 @@ function onRankUp(oldIdx, newIdx) {
   var dot = document.getElementById('dotBuild');
   if (dot) dot.classList.add('on');
   floatAt(DOOR_C, DOOR_R, 'RANK ' + rk.key + '!', 'plus');
+  /* 랭크 업은 큰 순간 — 피버 타임으로 축하해요 */
+  if (typeof celebrateFever === 'function') celebrateFever('RANK ' + rk.key + ' 달성');
 }
 
 /* =====================================================================
@@ -5409,6 +5518,7 @@ function savePayload() {
     fever: { g: (S.fever && S.fever.g) || 0 },
     built: S.built || 0, staffUps: S.staffUps || 0,
     star: S.star || 1, mdone: S.mdone || {},
+    tips: S.tips || {}, rescue: S.rescue || { day: 0, month: 0 },
     seenIntro: S.seenIntro, event: S.event
   };
 }
@@ -5541,12 +5651,15 @@ function applySaveData(d) {
     staffUps: d.staffUps || 0,
     star: 1,
     mdone: (d.mdone && typeof d.mdone === 'object') ? d.mdone : {},
-    seenIntro: !!d.seenIntro
+    tips: (d.tips && typeof d.tips === 'object') ? d.tips : {},
+    rescue: (d.rescue && typeof d.rescue === 'object') ? d.rescue : { day: 0, month: 0 },
+    seenIntro: true
   };
   if (!S.goals.length) makeGoals();
   SAVE_TS = d.ts || 0;
   grid = S.cells;
   recompute(true);
+  if (!S.goals.length) makeGoals();
   starCatchUp();
   return true;
 }
@@ -5709,18 +5822,33 @@ function rankLabel(r) {
   return '등외 · ' + r + '위';
 }
 function contestEnterable(cs) { return (cs.cd || 0) <= 0; }
+function contestFee(c) { return (c && c.fee) || 0; }
+function contestCanEnter(c) {
+  if (!c) return false;
+  if (!contestEnterable(contestState(c.id))) return false;
+  return S.money >= contestFee(c);
+}
 
 function runContest(cid, sel) {
   var c = contestById(cid);
   if (!c) return null;
   var cs = contestState(cid);
   if (!contestEnterable(cs)) { toast('아직 대회 준비 기간이에요 · D-' + cs.cd); return null; }
+  /* 참가비 — 대회마다 다르고, 없으면 출전할 수 없어요 */
+  var fee = contestFee(c);
+  if (S.money < fee) {
+    toast('참가비가 부족해요 · ₩' + won(fee - S.money) + ' 더 필요');
+    sfx('nope');
+    return null;
+  }
   var parts = contestScoreParts(c, sel);
   var score = Math.max(10, parts.total + Math.round(rnd(-5, 5)));
   var rivals = contestRivals(c);
   var rank = 1;
   for (var i = 0; i < rivals.length; i++) if (rivals[i].score > score) rank++;
 
+  S.money -= fee;
+  /* 상금은 1등만 — 2·3등은 참가 하트만 챙겨요 (대회로 용돈 벌이 금지) */
   var money = 0, hearts = 1, gotPrize = null, repeat = false;
   if (rank === 1) {
     hearts = 10;
@@ -5732,9 +5860,9 @@ function runContest(cid, sel) {
       money = Math.round(c.money1 * 0.6);
       repeat = true;
     }
-  } else if (rank === 2) { money = c.money2; hearts = 6; }
-  else if (rank === 3) { money = c.money3; hearts = 3; }
-  else { money = Math.round(c.money3 * 0.15); hearts = 1; }
+  } else if (rank === 2) { hearts = 4; }
+  else if (rank === 3) { hearts = 3; }
+  else { hearts = 1; }
 
   S.money += money;
   S.hearts += hearts;
@@ -5749,7 +5877,7 @@ function runContest(cid, sel) {
   updateHUD();
   return {
     contest: c, parts: parts, score: score, rivals: rivals, rank: rank,
-    money: money, hearts: hearts, follow: fol, prize: gotPrize, repeat: repeat
+    money: money, fee: fee, hearts: hearts, follow: fol, prize: gotPrize, repeat: repeat
   };
 }
 
@@ -5827,28 +5955,29 @@ function finishTrip() {
 /* =====================================================================
    03c. 피버 타임 · 단골 도감 · 콘셉트 연구소
    ===================================================================== */
-var FEVER_MAX = 100, FEVER_TIME = 15;
+var FEVER_TIME = 15;
 
-/* ---------- ⚡ 피버 타임 ---------- */
+/* ---------- ⚡ 피버 타임 ----------
+   아무 때나 차오르는 게 아니라, **대회 우승 · ★ 단계 완료 · 스튜디오 랭크 업**
+   같은 큰 순간에만 터지는 축하 연출이에요. 일반 촬영으로는 절대 터지지 않아요. */
 function feverReady() { return !!(S && S.fever && S.fever.t <= 0); }
 function feverOn() { return !!(S && S.fever && S.fever.t > 0); }
-function feverGauge() { return S && S.fever ? S.fever.g / FEVER_MAX : 0; }
-function addFever(n) {
-  if (!S) return;
-  if (!S.fever) S.fever = { g: 0, t: 0 };
-  if (feverOn()) return;                 // 피버 중에는 게이지가 쌓이지 않아요
-  S.fever.g = clamp(S.fever.g + n, 0, FEVER_MAX);
-  if (S.fever.g >= FEVER_MAX) startFever();
+/* 큰 순간 전용 — 이미 피버 중이면 겹치지 않게 무시해요 */
+function celebrateFever(reason) {
+  if (!S) return false;
+  if (feverOn()) return false;
+  startFever(reason);
+  return true;
 }
-function startFever() {
+function startFever(reason) {
   if (!S.fever) S.fever = { g: 0, t: 0 };
   S.fever.g = 0;
   S.fever.t = FEVER_TIME;
   sfx('fever');
   if (typeof showFeverBanner === 'function') showFeverBanner();
-  toast('⚡ FEVER TIME! ' + FEVER_TIME + '초 동안 손님이 몰려와요!');
-  logMsg('⚡ FEVER TIME! 촬영 속도·수입 보너스');
-  if (typeof pickleSay === 'function') pickleSay('피버 타임! 지금이에요, 연속 촬영!! ⚡✨', 'happy');
+  toast('⚡ FEVER TIME! ' + (reason ? reason + ' 기념 · ' : '') + FEVER_TIME + '초 손님 2배!');
+  logMsg('⚡ FEVER TIME! ' + (reason ? reason + ' 기념 · ' : '') + '손님 2배·수입 보너스');
+  if (typeof pickleSay === 'function') pickleSay((reason ? reason + '! ' : '') + '지금 ' + FEVER_TIME + '초 피버 타임이에요, 연속 촬영!! ⚡✨', 'happy');
   addFollower(20);
   var fx = document.getElementById('fx');
   if (fx && typeof confetti === 'function') confetti();
@@ -5860,8 +5989,8 @@ function updateFever(dt) {
     S.fever.t -= dt;
     if (S.fever.t <= 0) {
       S.fever.t = 0;
-      toast('피버 타임 종료 · 게이지를 다시 모아봐요 ⚡');
-      if (typeof pickleSay === 'function') pickleSay('피버 타임 끝! 손님들이 아직 신나 있으니 한 번 더 노려봐요 ⚡', 'happy');
+      toast('피버 타임 종료 · 다음 큰 순간을 기다려요 ⚡');
+      if (typeof pickleSay === 'function') pickleSay('피버 타임 끝! 다음 축하 순간에 또 터뜨려요 ⚡', 'happy');
       updateHUD();
     }
   }
@@ -6109,8 +6238,12 @@ function checkMissions(quiet) {
   }
   if (newly || advanced) {
     if (!quiet) {
-      if (advanced) { sfx('rankup'); confetti(); showStarBanner(); }
-      else sfx('goal');
+      if (advanced) {
+        sfx('rankup');
+        confetti();
+        showStarBanner();
+        celebrateFever('★' + Math.max(1, (S.star || 1) - 1) + ' 미션 클리어');
+      } else sfx('goal');
       if (typeof updateStarBox === 'function') updateStarBox(true);
       if (UI && UI.open && UI.tab === 'mission') refreshSheet();
     }
@@ -6349,6 +6482,7 @@ function makeCustomer(zoneIdx, forceVip, look) {
   e.path = [{ c: COLS, r: DOOR_R }, { c: DOOR_C, r: DOOR_R }];
   customers.push(e);
   sfx('door');
+  tipOnce('first_customer', '✋ 첫 손님이 들어왔어요!');
   return e;
 }
 /* 혼자 온 동물 손님 — 주인 없이 스스로 들어와서 촬영 */
@@ -6501,7 +6635,7 @@ function finishService(e) {
   bumpGoal('serve', 1);
   bumpGoal('earn', pay);
   if (e.reg) regularVisit(e, pay);
-  addFever(feverOn() ? 0 : (e.reg ? 12 : 9));
+  tipOnce('first_shot', '📸 첫 촬영 완료! 사진이 SNS에 올라가면 팔로워가 늘어요');
 
   // SNS 게시 판정 (동물 사진은 더 자주 올라가요)
   var chance = 0.16 + S.gear * 0.07 + (e.vip ? 0.45 : 0) + Math.min(0.12, S.combos.length * 0.01)
@@ -6685,13 +6819,22 @@ function updateFlashes(dt) {
   }
 }
 
-/* ---------- 날짜 ---------- */
+/* ---------- 날짜 ----------
+   손님 유입 간격 — 촬영 존 수 · 콤보 수 · 매력이 늘수록 짧아져요.
+   맨땅에서는 촬영 존이 없으니 손님이 아예 들어오지 않아요(행인만 지나감). */
+function spawnInterval() {
+  var zones = ST.zones || 0;
+  var zf = 1 + Math.max(0, zones - 1) * 0.85;                // 부스 하나 늘 때마다 유입 ↑
+  var cf = 1 + Math.min(1.2, (S.combos.length || 0) * 0.06); // 콤보 하나당 +6%
+  var af = 1 + Math.min(0.9, (ST.appeal || 0) * 0.006);      // 매력·데코 보너스
+  return clamp(5.6 / (zf * cf * af), 0.5, 5.6);
+}
 function updateSpawner(dt) {
-  // 손님 유입 (팔로워·매력 영향)
+  // 손님 유입 (촬영 존·콤보·팔로워 영향)
   spawnT -= dt;
   if (spawnT <= 0) {
-    trySpawn();
-    var base = clamp(5.4 - ST.appeal * 0.012, 1.4, 5.4);
+    if (pickZone() >= 0) trySpawn();
+    var base = spawnInterval();
     var mul = 1;
     if (S.event) {
       if (S.event.t === 'sns') mul = 2;
@@ -6700,8 +6843,8 @@ function updateSpawner(dt) {
       else if (S.event.t === 'pets') mul = 1.4;
     }
     mul *= 1 + Math.min(1.2, S.followers / 260);
-    if (feverOn()) mul *= 2.2;             // 피버 타임 — 손님이 몰려와요
-    spawnT = (base / mul) * rnd(0.75, 1.3);
+    if (feverOn()) mul *= 1.8;             // 피버 타임 — 손님이 몰려와요
+    spawnT = Math.max(0.6, (base / mul) * rnd(0.8, 1.25));
   }
   // 행인 유입
   walkT -= dt;
@@ -7188,7 +7331,7 @@ function loop(now) {
     saveAcc += sdt;
     if (saveAcc > 12) { saveAcc = 0; save(); }
     hudAcc += sdt;
-    if (hudAcc > 0.25) { hudAcc = 0; updateHUD(); updateGoalsUI(); checkMissions(); }
+    if (hudAcc > 0.25) { hudAcc = 0; updateHUD(); updateGoalsUI(); checkMissions(); rescueCheck(); }
     pickleTick(sdt);
   }
   render(elapsed);
@@ -7564,9 +7707,9 @@ function updateHUD() {
   var fval = document.getElementById('feverval');
   if (fbar && S.fever) {
     var fOn = S.fever.t > 0;
-    if (ffill) ffill.style.width = (fOn ? (S.fever.t / FEVER_TIME * 100) : (S.fever.g / FEVER_MAX * 100)) + '%';
     fbar.classList.toggle('on', fOn);
-    if (fval) fval.textContent = fOn ? Math.ceil(S.fever.t) + 's' : Math.round(S.fever.g) + '%';
+    if (ffill) ffill.style.width = fOn ? clamp(S.fever.t / FEVER_TIME * 100, 0, 100) + '%' : '0%';
+    if (fval) fval.textContent = fOn ? Math.ceil(S.fever.t) + 's' : '';
   }
   if (D.sound) {
     var sk = S.muted ? 'm' : 's';
@@ -7666,7 +7809,7 @@ function updateDots() {
   if (dotC) {
     var anyC = false;
     for (var ci = 0; ci < CONTESTS.length; ci++) {
-      if (contestEnterable(contestState(CONTESTS[ci].id))) { anyC = true; break; }
+      if (contestCanEnter(CONTESTS[ci])) { anyC = true; break; }
     }
     dotC.classList.toggle('on', anyC);
   }
@@ -7728,7 +7871,7 @@ var PICKLE_TIPS = [
   '놓은 시설을 탭하면 시트에서 언제든 ↻ 회전으로 방향을 바꿀 수 있어요 ↩',
   '왼쪽 위 ★ 미션 박스를 탭하면 ★1~★10 단계별 미션 50개를 볼 수 있어요 ⭐',
   '동물 손님 사진은 단가도 높고 SNS 반응도 뜨거워요 💗',
-  '촬영할수록 피버 게이지가 차요! 다 차면 15초 피버 타임 ⚡',
+  '피버 타임은 대회 우승·★클리어·랭크 업 같은 큰 순간에만 터져요 ⚡',
   '피버 타임엔 손님이 두 배, 촬영은 더 빠르고 수입도 보너스예요 ⚡',
   '단골은 좋아하는 촬영 존에서 다시 찾아와요. 도감에서 확인! 📖',
   '단골 친밀도가 오르면 팁과 하트를 더 챙겨 줘요 💖',
@@ -7762,6 +7905,23 @@ function pickleTick(dt) {
   }
 }
 
+/* ---------- 💡 한 줄 안내 ----------
+   처음 겪는 순간에만 토스트로 살짝 떠요. 화면을 가로막지 않고,
+   한 번 본 안내는 다시 뜨지 않아요 (저장에도 남아요). */
+function tipOnce(key, text) {
+  if (!S || !key || !text) return false;
+  if (!S.tips) S.tips = {};
+  if (S.tips[key]) return false;
+  S.tips[key] = 1;
+  toast(text);
+  if (typeof pickleSay === 'function') pickleSay(text, 'happy');
+  save();
+  return true;
+}
+function tipSoon(key, text, delay) {
+  setTimeout(function () { tipOnce(key, text); }, delay === undefined ? 1200 : delay);
+}
+
 /* ---------- 토스트/모달 ---------- */
 var toastTimer = null;
 function toast(msg) {
@@ -7786,6 +7946,10 @@ function closeModal() {
   D.modal.classList.remove('open');
   D.modal.innerHTML = '';
   if (f) f();
+  /* 닫힌 뒤에 밀려 있던 ★ 클리어 축하를 이어서 보여 줘요 */
+  if (typeof showStarBanner === 'function' && typeof starQueue !== 'undefined' && starQueue.length) {
+    setTimeout(showStarBanner, 200);
+  }
 }
 function askConfirm(title, msg, okLabel, cb) {
   showModal(
@@ -8107,7 +8271,9 @@ function renderSheetIfOpen() { refreshSheet(); }
 function renderBuild() {
   D.sheetTitle.textContent = '🏗️ 짓기';
   D.sheetSub.textContent = '₩' + won(S.money) + ' 보유';
-  var html = '';
+  /* 매장이 커질수록 손님 유입이 는다 — 숫자로 바로 보이게 */
+  var inflow = Math.round(DAY_LEN / spawnInterval());
+  var html = '<div class="inflow">👥 하루 손님 유입 <b>약 ' + inflow + '명</b><span>매력 ' + ST.appeal + ' · 콤보 ' + S.combos.length + ' · 부스 ' + ST.zones + '개</span></div>';
   var cats = ['photo', 'support', 'decor'];
   for (var ci = 0; ci < cats.length; ci++) {
     var cat = cats[ci];
@@ -8683,12 +8849,13 @@ function renderContest() {
   for (var i = 0; i < CONTESTS.length; i++) {
     var c = CONTESTS[i], cs = contestState(c.id);
     var ready = contestEnterable(cs);
-    var won = hasPrize(c.prizeId);
+    var cleared = hasPrize(c.prizeId);
     html += '<button class="contestcard" data-act="c-open" data-id="' + c.id + '">' +
       '<div class="ccic">' + c.em + '</div>' +
-      '<div class="ccinfo"><div class="nm">' + c.name + (won ? ' <span class="wonbadge">🏆 우승</span>' : '') + '</div>' +
+      '<div class="ccinfo"><div class="nm">' + c.name + (cleared ? ' <span class="wonbadge">🏆 우승</span>' : '') + '</div>' +
       '<div class="th">' + c.theme + '</div>' +
-      '<div class="meta">🎯 ' + FACILITIES[c.zone].name + ' · 👗 ' + c.styles[0].label + '</div></div>' +
+      '<div class="meta">🎯 ' + FACILITIES[c.zone].name + ' · 👗 ' + c.styles[0].label + '</div>' +
+      '<div class="meta">💰 참가비 ₩' + won(contestFee(c)) + ' · 🥇 1등만 상금</div></div>' +
       '<div class="ccstate ' + (ready ? 'go' : 'wait') + '">' + (ready ? '참가' : 'D-' + cs.cd) + '</div>' +
       '</button>';
   }
@@ -8713,6 +8880,13 @@ function renderContestEntry() {
   html += '<div class="themecard"><div class="tem">' + c.em + '</div><div style="min-width:0;">' +
     '<div class="tname">' + c.name + '</div><div class="tth">' + c.theme + '</div>' +
     '<div class="tneed">🎯 ' + FACILITIES[c.zone].name + '</div></div></div>';
+  var fee = contestFee(c);
+  var canPay = S.money >= fee;
+  html += '<div class="rows">' +
+    '<div class="mrow"><span>참가비</span><span class="' + (canPay ? '' : 'lack') + '">-₩' + won(fee) + '</span></div>' +
+    '<div class="mrow hl"><span>🥇 우승 상금</span><span>₩' + won(c.money1) + '</span></div>' +
+    '<div class="mrow"><span>🥈🥉 2·3등</span><span>상금 없음 · 참가 ♥</span></div>' +
+    '</div>';
 
   // 1. 촬영 존
   html += '<div class="grouph">1 · 출전 촬영 존</div><div class="picks">';
@@ -8762,7 +8936,10 @@ function renderContestEntry() {
       '<div class="pbar"><i style="width:' + Math.round(pt.v / pt.max * 100) + '%"></i></div>';
   }
   html += '</div>';
-  html += '<button class="btn wide judgebtn ' + (contestEnterable(cs) ? '' : 'off') + '" data-act="c-go">' + (contestEnterable(cs) ? '🎬 심사 받으러 출전!' : 'D-' + cs.cd + ' 준비 기간') + '</button>';
+  html += '<button class="btn wide judgebtn ' + ((contestEnterable(cs) && canPay) ? '' : 'off') + '" data-act="c-go">' +
+    (contestEnterable(cs)
+      ? (canPay ? '🎬 참가비 ₩' + won(fee) + ' 내고 출전!' : '💰 참가비 ₩' + won(fee) + ' 부족')
+      : 'D-' + cs.cd + ' 준비 기간') + '</button>';
   html += '<button class="btn wide ghost" data-act="sub" data-v="contest">← 대회 목록</button>';
   D.sheetBody.innerHTML = html;
 }
@@ -8891,7 +9068,10 @@ function showContestResult(res, wasPaused) {
       '<div class="pbar"><i style="width:' + Math.round(p.v / p.max * 100) + '%"></i></div>';
   }
   var prize = '<div class="rows">' +
-    '<div class="mrow hl"><span>상금</span><span>+' + won(res.money) + '원</span></div>' +
+    '<div class="mrow"><span>참가비</span><span>-₩' + won(res.fee || 0) + '</span></div>' +
+    (res.money > 0
+      ? '<div class="mrow hl"><span>' + (res.repeat ? '재우승 상금' : '🥇 우승 상금') + '</span><span>+' + won(res.money) + '원</span></div>'
+      : '<div class="mrow"><span>상금</span><span>없음 · 1등만 상금</span></div>') +
     '<div class="mrow"><span>하트</span><span>+' + res.hearts + '♥</span></div>' +
     '<div class="mrow"><span>팔로워</span><span>+' + res.follow + '명</span></div>';
   if (res.prize) {
@@ -8913,8 +9093,12 @@ function showContestResult(res, wasPaused) {
       if (UI.open) openSheet('contest');
     } }
   );
-  if (res.rank === 1) { confetti(); sfx('rankup'); pickleSay('우승이에요! ' + c.em + ' ' + c.name + ' 대상 수상 🏆', 'happy'); }
-  else if (res.rank <= 3) { sfx('goal'); pickleSay('입상했어요! ' + rankLabel(res.rank) + ' 🎉', 'happy'); }
+  if (res.rank === 1) {
+    confetti(); sfx('rankup');
+    pickleSay('우승이에요! ' + c.em + ' ' + c.name + ' 대상 수상 🏆', 'happy');
+    celebrateFever('🏆 ' + c.name + ' 우승');
+  }
+  else if (res.rank <= 3) { sfx('goal'); pickleSay('입상했어요! ' + rankLabel(res.rank) + ' 🎉 상금은 1등만이라 참가 하트만 챙겼어요', 'happy'); }
   else { sfx('nope'); pickleSay('이번엔 등외… 다음 출전은 더 잘 될 거예요!', 'sad'); }
   logMsg('🏆 ' + c.name + ' · ' + rankLabel(res.rank));
 }
@@ -9093,26 +9277,41 @@ function onCanvasTap(ev) {
 }
 
 /* ---------- 도움말 / 메뉴 ---------- */
+function helpTip(em, html) {
+  return '<div class="tip"><span>' + em + '</span><div>' + html + '</div></div>';
+}
 function showHelp() {
   showModal(
-    '<h3>📸 사진관 운영 가이드</h3>' +
-    '<div class="picklerow"><img src="' + pickleIcon() + '" alt=""><p><b>비서 피클</b>이 알려드릴게요!</p></div>' +
+    '<h3>📖 게임 설명</h3>' +
+    '<div class="picklerow"><img src="' + pickleIcon() + '" alt=""><p><b>비서 피클</b>이 사진관 운영을 알려드릴게요!</p></div>' +
+    '<div class="tipsec">🚀 시작하기</div>' +
     '<div class="tips">' +
-    '<div class="tip"><span>🏗️</span><div><b>짓기</b>로 촬영 존을 놓으면 손님이 찾아와요. 서포트·데코는 옆에 붙이면 <b>콤보</b>가 터져요.</div></div>' +
-    '<div class="tip"><span>🚶</span><div>바깥 보도에 <b>행인</b>이 지나가요. 가게를 보고 멈추면 손님이 되어 들어와요!</div></div>' +
-    '<div class="tip"><span>📏</span><div><b>경영 → 매장 확장</b>으로 6×6 골목 매장을 11×11 메가 스튜디오까지 넓혀요.</div></div>' +
-    '<div class="tip"><span>🏆</span><div><b>대회</b>에 존·코디·작가·소품을 골라 출전하고, 우승 상금과 한정 트로피를 모아요.</div></div>' +
-    '<div class="tip"><span>🚗</span><div><b>출사</b>로 작가를 보내면 하트·팔로워와 한정 소품을 가져와요.</div></div>' +
-    '<div class="tip"><span>👥</span><div><b>직원</b>은 <b>F→S급</b> 등급을 올릴수록 촬영이 빨라지고 단가·대회 점수가 올라요.</div></div>' +
-    '<div class="tip"><span>🐾</span><div><b>반려동물 스튜디오</b>를 지으면 강아지·고양이·아기사슴·토끼·오리·햄스터가 혼자 찾아와 사진을 찍어요!</div></div>' +
-    '<div class="tip"><span>⚡</span><div>촬영하고 콤보를 발견하면 <b>피버 게이지</b>가 차요. 가득 차면 <b>FEVER TIME</b> — 15초 동안 손님 2배·촬영 속도 UP·수입 보너스!</div></div>' +
-    '<div class="tip"><span>📦</span><div>시설을 잘못 놓았으면 시설을 탭하고 <b>옮기기</b>를 누르세요. 빈 칸을 탭하면 <b>이동비(공사비의 15%, 최소 ₩10,000)</b>가 나가고 레벨은 그대로 따라가요.</div></div>' +
-    '<div class="tip"><span>↻</span><div>놓기 전에 <b>↻ 회전</b>(데스크톱은 <b>R</b> 키)으로 시설을 앞·뒤·좌·우 네 방향으로 돌려 보세요. 옮기기 중에도, 놓은 뒤에도 <b>↻ 회전</b>으로 방향을 바꿀 수 있어요.</div></div>' +
-    '<div class="tip"><span>⭐</span><div>미션은 <b>★1부터 ★10까지 단계마다 5개</b>, 모두 50개예요. 한 단계를 다 채우면 보너스 상금과 다음 ★가 열려요. 왼쪽 위 <b>★ 미션</b> 박스를 탭하면 전체를 볼 수 있어요.</div></div>' +
-    '<div class="tip"><span>📖</span><div><b>경영 → 콤보 도감</b>에서 모은 콤보 <b>50종</b>을 확인해요. 발견한 콤보는 이름 앞에 이모지가 붙고, <b>전체/발견/미발견</b>으로 골라 볼 수 있어요.</div></div>' +
-    '<div class="tip"><span>🐾</span><div><b>SNS → 단골 도감</b>에서 자주 오는 손님을 확인해요. 친밀도 Lv.1~5가 오르면 팁·하트가 커지고 단골 노트가 열려요.</div></div>' +
-    '<div class="tip"><span>🧪</span><div><b>연구소</b>에서 ♥를 써서 콘셉트를 연구하면 벚꽃 필터·펫 간식·링라이트처럼 영구 효과가 붙어요.</div></div>' +
-    '<div class="tip"><span>📰</span><div>월말에 <b>월간 포토 매거진 랭킹</b>이 발표돼요. 별점과 상금을 챙겨요!</div></div>' +
+    helpTip('🏗️', '아래 <b>짓기</b>에서 <b>촬영 부스</b>를 먼저 놓으세요. 촬영 존이 하나도 없으면 손님은 들어오지 않아요. 부스를 놓는 순간부터 손님이 찾아옵니다.') +
+    helpTip('💸', '시작 자금은 <b>₩350,000</b> — 첫 부스와 소품을 놓으면 얼마 남지 않아요. 첫 달 매출로 다음 시설을 하나씩 늘려가요.') +
+    helpTip('⭐', '왼쪽 위 <b>★ 미션</b>과 <b>오늘의 목표</b>가 지금 할 일을 알려줘요. 목표는 그날 매장 규모에 맞춰 정해지고, 매장이 커지면 목표도 커져요.') +
+    helpTip('🚶', '바깥 보도에 <b>행인</b>이 지나가요. 가게를 보고 멈추면 손님이 되어 들어와요.') +
+    '</div>' +
+    '<div class="tipsec">🏗️ 매장 키우기</div>' +
+    '<div class="tips">' +
+    helpTip('✨', '시설을 가로·세로로 붙이면 <b>콤보</b>가 터져요(전부 50종). 콤보는 매력과 입소문을 올리고, 단가 보너스는 합쳐서 <b>최대 +60%</b>까지 붙어요.') +
+    helpTip('🏗️', '<b>부스를 늘리면 손님이 그만큼 더 많이 찾아와요.</b> 콤보와 데코로 매력을 올리면 유입이 한 번 더 늘어나요.') +
+    helpTip('👥', '<b>직원</b>은 F→S급까지 훈련으로 승급해요. 촬영 속도·단가·하트가 오르지만 <b>매달 급여</b>가 나가요.') +
+    helpTip('📷', '<b>장비</b> 업그레이드는 사진 단가를 크게 올려요(최고 +57%). 후반 수입의 핵심이에요.') +
+    helpTip('🧪', '<b>연구소</b>에서 ♥를 써서 콘셉트를 연구하면 벚꽃 필터·펫 간식·링라이트처럼 영구 효과가 붙어요.') +
+    helpTip('📏', '<b>경영 → 매장 확장</b>으로 6×6 골목 매장을 11×11 메가 스튜디오까지 넓혀요.') +
+    helpTip('📰', '월말에 <b>월세·인건비</b>가 나가고 <b>월간 포토 매거진 랭킹</b>이 발표돼요. 별점과 상금을 챙겨요!') +
+    '</div>' +
+    '<div class="tipsec">🎉 특별한 순간</div>' +
+    '<div class="tips">' +
+    helpTip('⚡', '<b>FEVER TIME</b>은 아무 때나 차오르지 않아요. <b>대회 우승</b> · <b>★ 단계 완료</b> · <b>스튜디오 랭크 업</b> 같은 큰 순간에만 15초 동안 터져요. 그 15초는 손님 2배·촬영 속도 UP·수입 보너스!') +
+    helpTip('🏆', '<b>대회</b>는 <b>참가비</b>가 있어요(₩30,000 ~ ₩220,000). 상금은 <b>1등만</b> — 2·3등은 참가 하트만 받아요.') +
+    helpTip('🚗', '<b>출사</b>로 작가를 보내면 하트·팔로워와 한정 소품을 가져와요.') +
+    '</div>' +
+    '<div class="tipsec">🧭 편의 기능</div>' +
+    '<div class="tips">' +
+    helpTip('↻', '놓기 전에 <b>↻ 회전</b>(데스크톱은 <b>R</b> 키)으로 시설을 앞·뒤·좌·우 네 방향으로 돌려요. 놓은 뒤에도 시설 창에서 돌릴 수 있어요.') +
+    helpTip('📦', '시설을 탭하고 <b>옮기기</b>를 누르면 빈 칸으로 옮겨요. 이동비는 공사비의 15%(최소 ₩10,000).') +
+    helpTip('💾', '<b>경영 → 저장·백업</b>에서 세이브 코드를 복사해 두면 다른 기기에서도 이어서 해요.') +
     '</div>' +
     '<div class="modalbtns"><button class="btn" data-close="1">알겠어요</button></div>'
   );
@@ -9133,7 +9332,7 @@ function showMenu() {
     '</div>' +
     '<div class="modalbtns" style="margin-bottom:7px;">' +
     '<button class="btn ghost" id="mSave">💾 저장 · 백업</button>' +
-    '<button class="btn ghost" id="mHelp">도움말</button>' +
+    '<button class="btn ghost" id="mHelp">📖 게임 설명</button>' +
     '</div>' +
     '<div class="modalbtns">' +
     '<button class="btn" data-close="1">닫기</button>' +
@@ -9310,29 +9509,6 @@ function openRenameStudio() {
   };
   if (ok) ok.addEventListener('click', apply);
   if (el) el.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') apply(); });
-}
-function showIntro() {
-  showModal(
-    '<h3>📸 ' + escHtml(studioName()) + '</h3>' +
-    '<div class="picklerow"><img src="' + pickleIcon() + '" alt=""><p>안녕하세요! <b>비서 피클</b>이에요.<br>오늘부터 사진관을 함께 키워봐요 🌱</p></div>' +
-    '<div class="tips">' +
-    '<div class="tip"><span>🏗️</span><div>아래 <b>짓기</b>에서 촬영 존을 골라 바닥을 탭하면 바로 지어져요. 놓기 전 <b>↻ 회전</b>으로 방향을 돌릴 수 있어요.</div></div>' +
-    '<div class="tip"><span>⭐</span><div>왼쪽 위 <b>★ 미션</b>을 보면 지금 할 일이 보여요. ★1부터 ★10까지 50개 미션을 채워 가요!</div></div>' +
-    '<div class="tip"><span>🚶</span><div>보도로 지나가는 <b>행인</b>이 가게를 보고 들어오면 손님이 돼요.</div></div>' +
-    '<div class="tip"><span>🏆</span><div><b>대회</b>에 출전하고 <b>출사</b>로 소품을 모으면 상금과 팔로워가 따라와요!</div></div>' +
-    '<div class="tip"><span>🐾</span><div><b>반려동물 스튜디오</b>에 강아지·고양이·아기사슴·토끼·오리·햄스터가 혼자 오거나 주인과 같이 와서 포즈를 잡아요.</div></div>' +
-    '<div class="tip"><span>⚡</span><div>촬영할수록 <b>피버 게이지</b>가 차요. 다 차면 15초 <b>FEVER TIME</b>!</div></div>' +
-    '<div class="tip"><span>🧪</span><div><b>연구소</b>에서 ♥로 콘셉트를 연구해 사진관을 영구히 강하게 키워요.</div></div>' +
-    '<div class="tip"><span>📷</span><div><b>장비</b> 업그레이드로 사진 퀄리티를 올리고, SNS로 소문을 내요!</div></div>' +
-    '</div>' +
-    '<div class="modalbtns"><button class="btn" id="introBtn">영업 시작!</button></div>'
-  );
-  var b = document.getElementById('introBtn');
-  if (b) b.addEventListener('click', function () {
-    S.seenIntro = true; save(); closeModal(); ensureAudio(); sfx('rankup');
-    toast('첫 손님이 곧 도착해요 ☺️');
-    pickleSay('문을 열었어요! 첫 손님을 기다려 볼까요? 📸', 'happy');
-  });
 }
 
 /* =====================================================================
@@ -9630,7 +9806,7 @@ function finishSetup() {
   /* 사장님 모습으로 스튜디오에 세워요 */
   staffActors.length = 0;
   for (var k = 0; k < S.staff.length; k++) spawnStaffActor(S.staff[k].type, staffLook(S.staff[k]));
-  S.seenIntro = SETUP_INTRO ? false : true;
+  S.seenIntro = true;
   save();
   applyStudioName();
   updateHUD();
@@ -9638,13 +9814,14 @@ function finishSetup() {
   if (typeof refreshSheet === 'function') refreshSheet();
   toast('🎉 ' + name + ' 오픈!');
   if (typeof pickleSay === 'function') {
-    pickleSay(name + ' 오픈을 축하해요! ' + owner.name + ' 사장님, 첫 손님을 기다려 볼까요? 📸', 'happy');
+    pickleSay('빈 매장이에요! 짓기에서 첫 촬영 부스를 놓아 볼까요? 📸', 'happy');
   }
   if (typeof sfx === 'function') sfx('rankup');
   SETUP = null;
-  if (SETUP_INTRO) {
-    SETUP_INTRO = false;
-    setTimeout(function () { if (!S.seenIntro) showIntro(); }, 420);
+  SETUP_INTRO = false;
+  /* 긴 안내창 없이 바로 플레이 — 필요한 순간에만 한 줄로 알려 줘요 */
+  if (typeof tipSoon === 'function') {
+    tipSoon('empty_start', '🏗️ 짓기에서 첫 촬영 부스를 놓아 보세요!', 1600);
   }
 }
 
@@ -9655,7 +9832,7 @@ function boot() {
   cacheDom();
 
   var loaded = load();
-  if (!loaded) { newGame(); S.seenIntro = false; }
+  if (!loaded) { newGame(); }
   grid = S.cells;
   syncCanvas();
   updateHUD();
@@ -9816,12 +9993,14 @@ function boot() {
 
   applyStudioName();
   if (!loaded) {
-    /* 첫 실행 — 카이로소프트풍 스튜디오 오픈 화면부터 */
-    setTimeout(function () { openSetup(true); }, 260);
-  } else if (!S.seenIntro) {
-    setTimeout(showIntro, 500);
+    /* 첫 실행 — 카이소프트풍 스튜디오 오픈 화면부터 */
+    setTimeout(function () { openSetup(); }, 260);
   } else {
     pickleSay('어서 오세요! ' + studioName() + '에 오늘도 손님이 기다리고 있어요 📸', 'happy');
+    /* 이어하기인데 매장이 비어 있으면 한 줄만 알려 줘요 */
+    if (facilityCount() === 0) {
+      tipSoon('empty_start', '🏗️ 짓기에서 첫 촬영 부스를 놓아 보세요!', 1500);
+    }
   }
 
   requestAnimationFrame(loop);

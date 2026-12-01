@@ -2,6 +2,6 @@
 
 파스텔 픽셀 사진관 경영 시뮬레이션 게임.
 
-- 바로 플레이: https://dimdim0427.github.io/yurim-photo-studio/
+- 바로 플레이: https://dimdim0427.github.io/photo-studio/
 - 아이폰 사파리에서 열고 **홈 화면에 추가**하면 앱처럼 전체 화면으로 즐길 수 있어요.
 - 게임 전체가 `index.html` 한 파일에 들어 있어(폰트·아이콘 포함) 인터넷 없이도 실행됩니다.
